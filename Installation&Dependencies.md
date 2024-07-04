@@ -125,7 +125,9 @@ The download is expected to take several hours, depending on the network-speed, 
 
 The `Snakemake` script can be launched like this, for more details see below:
 ```
-snakemake --use-conda --restart-times 1 --keep-going --latency-wait 60 --jobs 4 --cores 16 --conda-prefix $MINTO_DIR/conda_env --shadow-prefix $(pwd) --snakefile $MINTO_DIR/smk/dependencies.smk --configfile $MINTO_DIR/configuration/dependencies.yaml
+snakemake --use-conda --restart-times 1 --keep-going --latency-wait 60 \
+--jobs 4 --cores 16 --conda-prefix $MINTO_DIR/conda_env --shadow-prefix $(pwd) \
+--snakefile $MINTO_DIR/smk/dependencies.smk --configfile $MINTO_DIR/configuration/dependencies.yaml
 ```
 
 #### 3.2.1. Databases
@@ -173,7 +175,9 @@ For downloading dependencies, we will also use:
 
 Finally, we will specify the `Snakemake` script using `--snakefile` and configuration file using `--configfile`:
 ```
-snakemake --use-conda --restart-times 1 --keep-going --latency-wait 60 --jobs 4 --cores 16 --conda-prefix $MINTO_DIR/conda_env --shadow-prefix /scratch/johndoe --snakefile $MINTO_DIR/smk/dependencies.smk --configfile $MINTO_DIR/configuration/dependencies.yaml
+snakemake --use-conda --restart-times 1 --keep-going --latency-wait 60 \
+--jobs 4 --cores 16 --conda-prefix $MINTO_DIR/conda_env --shadow-prefix /scratch/johndoe \
+--snakefile $MINTO_DIR/smk/dependencies.smk --configfile $MINTO_DIR/configuration/dependencies.yaml
 ```
 
 **TIP:**
@@ -183,7 +187,10 @@ snakemake --use-conda --restart-times 1 --keep-going --latency-wait 60 --jobs 4 
 
 If you have a queuing system like `slurm`, you could let `Snakemake` submit jobs to the cluster by specifying `--cluster`:
 ```
-snakemake --use-conda --restart-times 1 --keep-going --latency-wait 60 --jobs 4 --cluster "sbatch -J {name} --mem={resources.mem}G -c {threads} -e slurm-%x.e%A -o slurm-%x.o%A" --conda-prefix $MINTO_DIR/conda_env --shadow-prefix /scratch/johndoe --snakefile $MINTO_DIR/smk/dependencies.smk --configfile $MINTO_DIR/configuration/dependencies.yaml
+snakemake --use-conda --restart-times 1 --keep-going --latency-wait 60 \
+--jobs 4 --cluster "sbatch -J {name} --mem={resources.mem}G -c {threads} -e slurm-%x.e%A -o slurm-%x.o%A" \
+--conda-prefix $MINTO_DIR/conda_env --shadow-prefix /scratch/johndoe \
+--snakefile $MINTO_DIR/smk/dependencies.smk --configfile $MINTO_DIR/configuration/dependencies.yaml
 ```
 In the above example, we use the `sbatch` command from `slurm`. For other queuing systems, please consult the [documentation](https://snakemake.readthedocs.io/en/v7.32.3/executing/cluster.html).
 
