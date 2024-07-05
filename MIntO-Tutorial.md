@@ -837,7 +837,7 @@ When running the _gene-catalog based assembly-free_ mode (e.g. using the IGC), t
 # Set MIntO mode
 # Where should we map reads to? MAG, refgenome, catalog
 MINTO_MODE: catalog
-PATH_reference: mypath/IGC_database
+PATH_reference: /mypath/IGC_database
 NAME_reference: IGC.faa.gz
 ```
 
