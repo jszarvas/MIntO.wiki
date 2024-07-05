@@ -14,5 +14,6 @@ _Frontiers in Bioinformatics_ (2022). doi: [10.3389/fbinf.2022.846922](https://d
 ## Table of content
 * **[MIntO in a nutshell](https://github.com/arumugamlab/MIntO/wiki/MIntO-in-a-nutshell)** 
 * **[Installation&Dependencies](https://github.com/arumugamlab/MIntO/wiki/Installation&Dependencies)**
+* **[Input&Output](https://github.com/arumugamlab/MIntO/wiki/Input&output)**
 * **[MIntO Tutorial](https://github.com/arumugamlab/MIntO/wiki/MIntO-tutorial)** 
 * **[README file](https://github.com/arumugamlab/MIntO/wiki/README-file)**
