@@ -18,30 +18,7 @@ For this tutorial, we are going to use a subset of 10 gut microbiome samples, ma
 > The subset of 10 gut microbiome samples is available at [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.8320216.svg)](https://doi.org/10.5281/zenodo.8320216)
 > * `IBD_tutorial_raw_v2.0.0.tar.gz` comprises the raw reads to run this tutorial
 
-## 1.3. Input data format
-
-### Sequence data format
-MIntO expects raw sequencing reads to be in gzipped fastq format. 
-
-### File naming convention
-Paired-end sequencing read files should be named `<something>.1.fq.gz` and `<something>.2.fq.gz`; or `<something>_1.fq.gz` and `<something>_2.fq.gz`. The most important factor is that `<something>` should match between the files, which is how any sequence analysis software recognizes pairs. 
-
-### Sample organization
-Samples should also be organized into directories, one directory per sample. E.g., `/somewhere/coolstudy/sample1`, `/somewhere/coolstudy/sample2`, `/somewhere/coolstudy/sample3`, etc. Sometimes, we have multiple sequencing runs for a sample. This is also allowed, as long as all the runs are placed within the same sample directory. A sample with three sequencing runs might look like this:
-```
-coolstudy
-|
----sample1
-   |
-   --- lib1.1.fq.gz
-   --- lib1.2.fq.gz
-   --- lib2.1.fq.gz
-   --- lib2.2.fq.gz
-   --- lib3_1.fq.gz
-   --- lib3_2.fq.gz
-```
-
-## 1.4. Expected resources and runtime
+## 1.3. Expected resources and runtime
 
 We benchmarked MIntO using a 64-bit Linux server with 2x AMD EPYC 7742 64-Core processors and 2TB of memory.
 
@@ -127,6 +104,9 @@ metaT/CD140/CD140.1.fq.gz  metaT/CD146/CD146.2.fq.gz  metaT/CD240/CD240.1.fq.gz 
 
 The files listed in Section 2.1 are from a subset of 10 samples from the Inflammatory Bowel Disease Multi’omics Database (IBDMDB) corresponds to two participants with Crohn’s disease, (`CD1` and `CD2`). 
 
+The files are organized into sub-directories: each sample has its own directory, containing sometimes multiple runs of the same sequencing library. The paired files have the same name prefixes and the extensions `.1.fq.gz` and `.2.fq.gz`, for forward and reverse reads, respectively.  
+With the sample identifiers (IDs) listed in the configuration file, MIntO is capable of collecting and processing the input from this setup. For other input options, see [input&output](https://github.com/arumugamlab/MIntO/wiki/Input&output). 
+
 ### 2.2.1. **metaG** samples from `CD1`: CD136, CD138, CD140, CD142, CD146,
 ```
 metaG/CD136/run_aa.1.fq.gz
@@ -192,9 +172,9 @@ metaT/CD244/CD244.2.fq.gz
 ```
 
 ### Summary:
-> MIntO expects input to be gzipped fastq files with the extentions `.1.fq.gz` and `.2.fq.gz` for the forward and reverse reads, respectively. Paired-ends of the same run should have matching name prefixes.
+> MIntO expects input to be gzipped fastq files. Pairs of the same run should have matching name prefixes. The default extensions are `1.fq.gz` and `2.fq.gz` for the forward and reverse reads, respectively.
 
-> MIntO expects each sample to have its own directory (named by sample ID) with the paired end files - e.g. sample `CD136` should have `CD136/<run>.1.fq.gz` and `CD136/<run>.2.fq.gz`.
+> MIntO can collect each sample from its own directory (named by sample ID), but other input options are also available.
 
 > MIntO expects the same sample ID in metaG and metaT reads to match the data and generate the gene and function expression profiles.
 
@@ -238,11 +218,11 @@ We use the following `Snakemake` arguments:
 
 These options tell `Snakemake` to 
 1. use `conda` environments (MIntO uses them a lot!), 
-2. try rerunning a failed rule a second time (just in case!), 
+2. try re-running a failed rule a second time (just in case!), 
 3. continue running the workflow even if some rules fail (imagine going home for the night and coming back the next day to find that workflow quit 10 minutes after you left?),
 4. wait for 60 seconds before giving up on an output file being produced (this could be due to NFS delays).
 
-We also use:
+For the tutorial, we also use:
 * `--jobs 4` to ask `Snakemake` to run maximum 4 jobs at a time,
 * `--cores 16` to ask `Snakemake` to use maximum 16 CPUs at any time (this limit is across entire workflow at any given time),
 * `--conda-prefix` to specify where to install the `conda` environments.
@@ -252,7 +232,7 @@ We also use the shadow-directive from `Snakemake`, which is a very elegant way t
 For ease of use, we will create a variable `$SNAKE_PARAMS` with these options and use it in the `Snakemake` commands.
 
 ```console
-[user@server mypath]$ SNAKE_PARAMS="--use-conda --restart-times 1 --keep-going --latency-wait 60 --jobs 20 --cores 96 --resources mem=700 --conda-prefix $MINTO_DIR/conda_env --shadow-prefix /scratch/johndoe"
+[user@server mypath]$ SNAKE_PARAMS="--use-conda --restart-times 1 --keep-going --latency-wait 60 --jobs 4 --cores 16 --resources mem=120 --conda-prefix $MINTO_DIR/conda_env --shadow-prefix /scratch/johndoe"
 ```
 
 ## 3.1. STEP1: Quality Control - Part 1 (QC_1)
@@ -306,17 +286,6 @@ The different variables or fields are described below.
 
 > Use **same** locations for `working_dir` for both **metaG** and **metaT** from the same study for integrating them to gene expression.
 
-### "Read quality filtering" section for `metaG` and `metaT`
-
-```
-# Read quality filtering
-trimmomatic_adaptors: 
-TRIMMOMATIC_simple_clip_threshold: 7
-TRIMMOMATIC_index_barcodes:
-TRIMMOMATIC_threads: 8
-TRIMMOMATIC_memory: 5
-perc_remaining_reads: 95
-```
 
 ### "ILLUMINA" section for `metaG` and `metaT`
 This is a list of sample identifiers in the `yaml` format. Each sample id is given in a line prepended by `-`.
@@ -362,17 +331,17 @@ Importantly, `QC_1.smk` estimates the value for `READ_minlen` field in `QC_2.yam
 
 ## 3.2. STEP2: Quality Control - Part 2 (QC_2)
 
-The second part of the quality control is to remove reads that are shorter than `READ_minlen` and delete host-derived sequences.
+The second part of the quality control is to remove reads that are shorter than `READ_minlen` and delete host-derived sequences. Afterwards, read-based taxonomic profiling is performed.
 
-It uses a `yaml` file that we typically name as `QC_2.yaml`. Take a look at the complete `QC_2.yaml` file [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/metaT/QC_2.yaml). Let us look at the structure of `QC_2.yaml`.
+Take a look at the complete `QC_2.yaml` file [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/metaT/QC_2.yaml).
 
 ### "General settings" section
 
-For both **metaG** and **metaT**, this section is identical to that in `QC_1.yaml`. This is also autofilled by `QC_1.smk` for you. Normally, you need not edit these fields at this step.
+For both **metaG** and **metaT**, this section is identical to that in `QC_1.yaml`. This is also autofilled by `QC_1.smk` for you. 
 
 ### "Read length filtering" section
 
-This section sets the `READ_minlen` parameter for length trimming using `seqkit` package. This is also autofilled by `QC_1.smk` for you. Normally, you need not edit these fields at this step. For the tutorial, the cut-off is 134.
+This section sets the `READ_minlen` parameter for length trimming using `seqkit` package. This is also autofilled by `QC_1.smk` for you. Normally, you need not edit this. For the tutorial, the cut-off is 134.
 
 ```
 #########################
@@ -389,7 +358,7 @@ This section sets the parameters for filtering host reads. Here's an example:
 # Host genome filtering
 PATH_host_genome: /mypath/IBD_tutorial
 NAME_host_genome: build_hg18_subset.fna
-BWA_index_host_memory: 40
+BWA_index_host_memory: 100
 BWA_host_threads: 8
 BWA_host_memory: 40
 ```
@@ -425,9 +394,11 @@ The samples for this tutorial come from human fecal metagenomes already filtered
 For **omics: metaT**, _ribosomal RNA sequences_ will be removed from the metaT reads using **sortmeRNA** software. For this, the user has to specify the path to the ribosomal RNA database. Here are the fields:
 
 ```
+#########################
 # Ribosomal RNA depletion
-sortmeRNA_threads: 4
-sortmeRNA_memory: 5
+#########################
+sortmeRNA_threads: 8
+sortmeRNA_memory: 10
 sortmeRNA_db: /server/apps/MIntO/data/rRNA_databases
 sortmeRNA_db_idx: /server/apps/MIntO/data/rRNA_databases/idx
 ```
@@ -438,14 +409,32 @@ sortmeRNA_db_idx: /server/apps/MIntO/data/rRNA_databases/idx
 
 The user has to select the [taxonomic profiling](https://github.com/arumugamlab/MIntO/wiki/README-file-original#assembly-free-taxonomy-profiling-when---metag-in-working_dirmetagqc_2yaml) tool (`MetaPhlan` or `mOTUs3`). By default, `QC_1.smk` autofills profiler name as `motus_rel,metaphlan` (**motus_rel** - relative abundance; **metaphlan** - relative abundance), which will be used by this tutorial. A third option, `motus_raw`, reports estimated raw read counts for each species from mOTUs3.
 
+
+> While taxonomy profiling is normally performed for **metaG**, MIntO can perform this also for **metaT** data. If you do not need this for **metaT**, just remove the section from `QC_2.yaml`.
+
 ```
+##################################
 # Assembly-free taxonomy profiling
+##################################
 TAXA_threads: 8
 TAXA_memory: 10
 taxa_profile: motus_rel,metaphlan
+metaphlan_version: 4.0.6
+motus_version: 3.0.3
 ```
+### K-mer based sample comparison section
 
-> While taxonomy profiling is normally performed for **metaG**, MIntO can perform this also for **metaT** data. If you do not need this for **metaT**, just remove the section from `QC_2.yaml`.
+For **metaG** samples, dissimilarity could be computed on k-mer abundances using `sourmash`. The cutoff value is used to create clusters of highly similar samples for co-abundance binning, which will have the prefix _SCL_. The cutoff value could be set to `0` to turn this feature off. 
+
+```
+#########################
+# K-mer based comparison
+#########################
+
+SOURMASH_min_abund: 2
+SOURMASH_max_abund: 1000
+SOURMASH_cutoff: 0.40
+```
 
 ### "Analysis parameters" section
 
@@ -496,7 +485,7 @@ After the second quality control (`QC_2.smk`), the configuration file [`assembly
 
 ## 3.3. STEP3: Assembly
 
-This step assembles `metaG` or `metaT` reads into contigs, so that we can reconstruct of metagenome-assembled genomes (MAGs). This step is only required in the _genome-based assembly-dependent_ mode.
+This step assembles reads into contigs, so that we can reconstruct of metagenome-assembled genomes (MAGs). This step is only required in the _genome-based assembly-dependent_ mode.
 
 ### Note
 
@@ -506,17 +495,17 @@ This step assembles `metaG` or `metaT` reads into contigs, so that we can recons
 
 In `assembly.yaml` there are different fields to set up (have a look [here](https://github.com/arumugamlab/MIntO/blob/main/configuration/assembly.yaml)) for the following assemblers:
 
- - **MetaSPADEs** for (i) individual assembly of short-reads and (ii) hybrid assembly of short-reads and long reads
+ - **MetaSPAdes** for (i) individual assembly of short-reads and (ii) hybrid assembly of short-reads and long reads
  - **MEGAHIT** for  co-assembly of short-reads
  - **MetaFlye** for  individual assembly of long-reads
  
  Let us have a look.
  ```
- # MetaSPAdes settings
+# MetaSPAdes settings
 #
 METASPADES_qoffset: auto
-METASPADES_threads: 10
-METASPADES_memory: 16
+METASPADES_threads: 16
+METASPADES_memory: 10
 METASPADES_hybrid_max_k: 99
 METASPADES_illumina_max_k: 99
 
@@ -530,38 +519,26 @@ METASPADES_illumina_max_k: 99
 #     each successive attempt will increase per-sample memory by 6 Gibabytes
 #     until it succeeds or reaches max_attempts from snakemake.
 #     Please make sure that there is enough RAM on the server.
+# Custom k-list for assembly: k must be odd, in the range 15-255, increment <= 28, fx. 21,29,39,59,79,99,119,141
 MEGAHIT_memory: 10
-MEGAHIT_threads: 40
+MEGAHIT_threads: 32
 MEGAHIT_presets:
  - meta-sensitive
  - meta-large
-
-# MetaFlye settings
-#
-# MetaFlye will be run for each parameter preset listed here.
-# By default Flye will be run with these parameters:
-#    --meta --genome-size 3.0m
-# If you need to add more options, define them here and name them for future reference.
-# Notes:
-# ------
-# 1. Each preset parameter will be applied to each sample. If you only
-#    want one parameter to be used, please comment everything else.
-# 2. If nothing is listed here, then MetaFlye won't be run.
-#    If you just want our default parameters above, then here is a possible option:
-#      metaflye-default: ""
-# 3. 'tres-o3000-3x' is valid for flye 2.8.3. From 2.9.x, --plasmids and --trestle are
-#    not valid. So please use valid options if you are using newer versions of flye.
-METAFLYE_presets:
-  tres-o3000-3x: --min-overlap 3000 --iterations 3
-  #metaflye-default: ""
-
+#MEGAHIT_custom:
+# -
  ```
+
+The metaSPAdes max k sizes are set for the typical short-read length of 150bp. For shorter read lengths, metaSPAdes automatically adjusts it lower.  
+The MEGAHIT preset `meta-sensitive` is for assembling metagenomes with lower complexity to a higher granularity, while `meta-large` is for assembling more complex metagenomes but including less strain-variance. The user can also supply a list of k-mers via the `MEGAHIT_custom` parameter after uncommenting those lines.
 
 > In this tutorial, only the first two steps will be run because there are only short-reads.
 
 ### Coassembly
 
-**MEGAHIT** is used to run the co-assembly of all reads (*Full*) and the co-assembly per participant (*CD1* and *CD2*). Per-participant co-assembly is organized based on grouping samples via `participant_ID2`, which is out `MAIN_factor`.
+**MEGAHIT** is used to run the co-assembly of all reads (*Full*) and the co-assembly per participant (*CD1* and *CD2*). Per-participant co-assembly is organized based on grouping samples via `participant_ID2`, which is our `MAIN_factor`.
+
+>By default, MIntO generates these coassembly definitions, but sets `enable_COASSEMBLY` to `no`.
 
 ```
 ###############################
@@ -582,7 +559,8 @@ COASSEMBLY:
   CD2: CD237+CD238+CD240+CD242+CD244
 ```
 
-Please note the `enable_COASSEMBLY` field. For large datasets with 100s of samples, enabling coassembly may not be a good idea. It will take too much time and resources. By default, MIntO generates these coassembly definitions, but sets `enable_COASSEMBLY` to `no`. You can turn this on by changing it to `yes`. If you have time-series data with 1000+ samples where per-participant coassemblies are manageable (not more than 20-30 samples), then you can just remove the `Full` coassembly of all samples and leave the rest.
+Please note the `enable_COASSEMBLY` field. For large datasets with 100s of samples, enabling coassembly may not be a good idea. It will take too much time and resources. You can turn co-assembly on by changing `enable_COASSEMBLY` to `yes`.  
+If you have time-series data with 1000+ samples where per-participant coassemblies are manageable (not more than 20-30 samples), then you can just remove the `Full` coassembly of all samples and leave the rest.
 
 The complete `assembly.yaml` file for this tutorial is [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/metaG/assembly.yaml). 
 
@@ -611,7 +589,7 @@ Here's the part relevant for binning preparation:
 ###############################
 
 # Whether to use contigs or scaffolds from SPAdes
-SPADES_CONTIGS_OR_SCAFFOLDS: scaffolds
+SPADES_CONTIGS_OR_SCAFFOLDS: contigs
 
 # minimum contig/scaffold fasta length
 MIN_FASTA_LENGTH: 2500
@@ -634,15 +612,15 @@ CONTIG_MAPPING_BATCH_SIZE: 100
 # Contig-depth: bwa-mem2 settings
 # Used when mapping reads back to contigs
 #
-BWA_threads: 24
-BWA_memory: 70
-BWA_index_memory: 300
+BWA_threads: 10
+BWA_memory: 25
+BWA_index_memory: 50
 
 # Contig-depth: samtools sort settings
 # Used when sorting bam files
 # memory listed below is PER-THREAD.
-SAMTOOLS_sort_threads: 3
-SAMTOOLS_sort_perthread_memgb: 70
+SAMTOOLS_sort_threads: 2
+SAMTOOLS_sort_perthread_memgb: 10
 ```
 
 Users can choose whether to use contigs or scaffolds from `metaSPAdes`. They can also choose the minimum length of a scaffold/contig to be included in binning.
@@ -740,7 +718,6 @@ Then, we set parameters for identifying the best non-redundant high-quality MAGS
 CHECKM_COMPLETENESS: 90  # higher than this
 CHECKM_CONTAMINATION: 5  # lower than this
 CHECKM_BATCH_SIZE: 50    # Process MAGs with this batch size
-CHECKM_DATABASE: /mypath/MIntO/data/CheckM2_database/uniref100.KO.1.dmnd
 
 # COVERM settings
 #
@@ -752,38 +729,37 @@ COVERM_memory: 5
 # this could be checkm or genome
 SCORE_METHOD: checkm
 ```
-Workflow will check MAGs for completeness in batches of `CHECKM_BATCH_SIZE`. Processing each MAG individually takes quite a long time in our experience. If you have thousands of MAGs, then increasing `CHECKM_BATCH_SIZE` is a good idea. Location of CheckM2 database `CHECKM_DATABASE` is autofilled by `assembly.smk` if you installed dependencies using `dependencies.smk`.
+Workflow will check MAGs for completeness in batches of `CHECKM_BATCH_SIZE`. Processing each MAG individually takes quite a long time in our experience. If you have thousands of MAGs, then increasing `CHECKM_BATCH_SIZE` is a good idea.
 
-We use CoverM to get non-redundant MAGs using `fastANI`, which estimates pairwise average nucleotide identity (ANI) to cluster MAGs. If you have large number of MAGs, consider increasing `COVERM_THREADS`.
+We use CoverM to get non-redundant MAGs using the `fastANI` algorithm, which estimates pairwise average nucleotide identity (ANI) to cluster MAGs. If you have large number of MAGs, consider increasing `COVERM_THREADS`.
 
 We cluster MAGs at `99%` ANI and choose the best MAG within each cluster as the representative. We use `SCORE_METHOD` to score MAGs. By default, we use the MAG contig/scaffold characteristics (e.g., genome size, contig N50, longest sequence) and genome quality characteristics (completeness, contamination). The score used is:
 ```
-seq_score = log10(longest_contig_size/genome_size) + log10(N90/L90) + seq_bonus - seq_penalty
+seq_score = log10(longest_contig_size/genome_size) + log10(N50/L50)
 qual_score = completeness - (2 * contamination)
 score_checkm = (0.1 * qual_score) + seq_score
 ```
 
-Bonus for a MAG in `seq_bonus` is calculated as `0.1` for each contig above `1Mb`, `0.2` for each contig above `2Mb` and `1` for a fully circular MAG. `seq_penalty` penalizes for gaps.
 
 ### Taxonomic annotation
 
-Users can choose to taxonomically annotate MAGs using `PhyloPhlAn`:
+Users can choose to taxonomically annotate MAGs using `PhyloPhlAn` and/or `GTDBtk`:
 ```
 # MAG taxonomy settings
 #
 RUN_TAXONOMY: yes
-TAXONOMY_NAME: phylophlan    # Currently, only phylophlan
+TAXONOMY_NAME: phylophlan,gtdb  # Currently, phylophlan or gtdb or combination
 TAXONOMY_CPUS: 8
 TAXONOMY_memory: 5
 
-# PHYLOPHLAN METAGENOMICS settings
+# Taxonomy database versions
 #
-TAXONOMY_DATABASE: SGB.Jul20
-TAXONOMY_DATABASE_FOLDER: /mypath/MIntO/data
+PHYLOPHLAN_TAXONOMY_VERSION: SGB.Jun23
+GTDB_TAXONOMY_VERSION: r220
 ```
-The above parameters will run PhyloPhlAn with `SGB.Jul20` taxonomy. The field `TAXONOMY_DATABASE_FOLDER` is autofilled by MIntO to point to `$MINTO_DIR/data`. When you run this step for the first time, PhyloPhlAn's taxonomy database files will be downloaded to this location.
+The above parameters will run PhyloPhlAn with `SGB.Jun23` taxonomy and/or GTDBtk with its database `r220`.
 
-The complete `mags_generation.yaml` file for this tutorial is [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/metaG/mags_generation.yaml), where `PhyloPhlAn` are set to `yes`.
+The complete `mags_generation.yaml` file for this tutorial is [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/metaG/mags_generation.yaml).
 
 ### Launching MAG construction
 
@@ -795,7 +771,7 @@ The complete `mags_generation.yaml` file for this tutorial is [here](https://git
 
 ## 3.6. STEP6: Annotating genomes
 
-MIntO can predict genes in MAGs/genomes using Prokka and annotate protein coding genes using different databases: eggNOG, KEGG and dbCAN. The `gene_annotation.smk` script can be launched if genomes are used as reference (ONLY in _genome-based_ mode: retrieved MAGs or the reference genomes). In this tutorial, we will annotate both MAGs and reference genomes.
+MIntO can predict genes in MAGs/genomes using Prokka and annotate protein coding genes using different software and databases: eggNOG, KEGG and dbCAN. The `gene_annotation.smk` script can be launched if genomes are used as reference (ONLY in _genome-based_ mode: retrieved MAGs or the reference genomes). In this tutorial, we will annotate both MAGs and reference genomes.
 
 The configuration file [mapping.yaml](https://github.com/arumugamlab/MIntO/blob/main/configuration/mapping.yaml) will be generated after running `QC_2.smk`. STEP5 can be skipped if the reads are mapped to reference genomes or to a gene catalog (without retrieving the MAGs). 
 
@@ -809,9 +785,9 @@ If you have generated MAGs, MIntO knows where to look for them. You just need to
 # Annotation settings
 ######################
 
-# Where should we map reads to?
-# MAG, reference_genomes, reference_genomes
-map_reference: MAG
+# Set MIntO mode
+# Where should we map reads to? MAG, refgenome, catalog
+MINTO_MODE: MAG
 
 # Which omics for MAGs?
 MAG_omics: metaG
@@ -839,9 +815,9 @@ We can then tell MIntO to find these reference genomes in `/mypath/genomes`. In 
 # Annotation settings
 ######################
 
-# Where should we map reads to?
-# MAG, reference_genomes, reference_genomes
-map_reference: reference_genome
+# Set MIntO mode
+# Where should we map reads to? MAG, refgenome, catalog
+MINTO_MODE: refgenome
 
 # Which omics for MAGs?
 MAG_omics:
@@ -858,20 +834,21 @@ NAME_reference:
 When running the _gene-catalog based assembly-free_ mode (e.g. using the IGC), the `mapping.yaml` will look like this: 
 
 ```   
-# Map reads to reference
-map_reference: reference
+# Set MIntO mode
+# Where should we map reads to? MAG, refgenome, catalog
+MINTO_MODE: catalog
 PATH_reference: mypath/IGC_database
 NAME_reference: IGC.faa.gz
 ```
 
 ### Functional annotation of protein coding genes
 
-In addition, the user can choose which databases use for the annotating protein coding genes: `eggNOG`, `KEGG` and/or `dbCAN`. The complete `mapping.yaml` file for this tutorial is [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/metaG/mapping.yaml). For this tutorial, we will use `eggNOG-mapper` and `dbCAN` to annotated the genomes.
+In addition, the user can choose which software to use for annotating protein coding genes: `eggNOG`, `kofam` (KEGG) and/or `dbCAN`. The complete `mapping.yaml` file for this tutorial is [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/metaG/mapping.yaml). For this tutorial, we will use `eggNOG-mapper` and `dbCAN` to annotated the genomes.
 
 ```
-# List of databases used to performe the genome annotation:
+# List of software used to perform genome function annotation:
 # - dbCAN
-# - KEGG
+# - kofam
 # - eggNOG
 ANNOTATION:
  - dbCAN
@@ -888,58 +865,37 @@ ANNOTATION:
 (MIntO) [user@server metaG]$ snakemake $SNAKE_PARAMS --snakefile $MINTO_DIR/smk/gene_annotation.smk --configfile mapping.yaml
 ```
 
-When running `gene_annotation.smk`, a new directory will be generated called `/mypath/IBD_tutorial/DB` (database), which includes the result of gene annotation using the different databases (`eggNOG`, `KEGG` and/or `dbCAN`).
+When running `gene_annotation.smk`, a new directory will be generated in the working directory, called `/mypath/IBD_tutorial/DB` (database), which is going to contain the result of the genome annotation.
 
-```console
-[user@server mypath]$ cd /mypath/IBD_tutorial
-[user@server mypath]$ cd DB/9-MAG-genes-post-analysis/annot
-[user@server mypath]$ ls *.tsv
-MAG-genes_translated_cds_SUBSET.annotations.tsv  MAG-genes_translated_cds_SUBSET_dbCAN.tsv  MAG-genes_translated_cds_SUBSET_eggNOG.tsv
-[user@server mypath]$ head MAG-genes_translated_cds_SUBSET.annotations.tsv
-ID      eggNOG_OGs      KEGG_Pathway    KEGG_Module     PFAMs   KEGG_KO dbCAN.module    dbCAN.enzclass  dbCAN.subfamily eCAMI.subfamily eCAMI.submodule dbCAN.EC
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00001 2BB2P   -       -       DUF4830 -       -       -       -       -       -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00002 COG1925 -       -       PTS-HPr K11189  -       -       -       -       -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00003 COG1080 ko00620,ko00680,ko00720,ko01100,ko01120,ko01200,ko02060,map00620,map00680,map00720,map01100,map01120,map01200,map02060  M00173,M00374   PEP-utilisers_N,PEP-utilizers,PEP-utilizers_C   K01007,K08483   -       -       -       -       -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00004 COG0053 -       -       Cation_efflux,ZT_dimer  -       -       -       -       -       -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00005 COG0436 ko00220,ko00250,ko00270,ko00330,ko00350,ko00360,ko00400,ko00401,ko00950,ko00960,ko01100,ko01110,ko01130,ko01210,ko01230,map00220,map00250,map00270,map00330,map00350,map00360,map00400,map00401,map00950,map00960,map01100,map01110,map01130,map01210,map01230  -   Aminotran_1_2    K11358  -       -       -       -       -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00006 COG0538 ko00020,ko00480,ko00720,ko01100,ko01110,ko01120,ko01130,ko01200,ko01210,ko01230,ko04146,map00020,map00480,map00720,map01100,map01110,map01120,map01130,map01200,map01210,map01230,map04146      M00009,M00010,M00173,M00740     Iso_dh  K00031  -       -       -   -
-        -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00007 2BAFA   -       -       -       -       -       -       -       -       -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00008 COG0710 ko00400,ko01100,ko01110,ko01130,ko01230,map00400,map01100,map01110,map01130,map01230    M00022  DHquinase_I,SKI K03785  -       -       -       -       -       -
-aaey.MetaSPAdes.k21-99.CD138_2|AKHPDHAMJK_00009 COG0072,COG0073 ko00970,map00970        M00359,M00360   B3_4,B5,FDX-ACB,tRNA-synt_2d,tRNA_bind  K01890  -       -       -       -       -       -
-```
-Note that we have `KEGG` annotations even though we did not choose to explicitly run `KEGG` anotations. This is because `eggNOG-mapper` also provided `KEGG` annotations.
+>Both `kofam` and `eggNOG` provide `KEGG` annotations, but the results they might not be identical. Union of KOs from both software are in the column `merged.KEGG_KO` in `4-annotations/combined_annotations.tsv`.
 
 ## 3.7. STEP7: Gene abundance
 
-`gene_abundance.smk` uses `gene_annotation.smk` outputs to map the reads to the annotated genes (`/mypath/IBD_tutorial/DB`) and calculates the gene (`omics: metaG`) and transcript (`omics: metaT`) abundances. It shares `mapping.yaml` to set its own parameters as well. The relevant ones are:
+`gene_abundance.smk` uses `gene_annotation.smk` outputs to map the reads to the annotated genomes and genes (`/mypath/IBD_tutorial/DB`) and calculates the gene (`omics: metaG`) and transcript (`omics: metaT`) abundances. It shares `mapping.yaml` to set its own parameters as well. The relevant ones are:
 ```
 #########################
 # Gene abundance settings
 #########################
 
 # BWA Alignment
-BWAindex_threads: 2
-BWAindex_memory: 10
 BWA_threads: 10
 BWA_memory: 45
 
 # Alignment filtering
 msamtools_filter_length: 50
-alignment_identity: 95
+alignment_identity: 97
 MIN_mapped_reads: 2
 
 # Normalization approach
 # Could be TPM, MG or comma-delimited combinations
 abundance_normalization: TPM,MG
-fetchMGs_dir: {minto_dir}/data/fetchMGs-1.2
 ```
 
 The first group sets parameters for `bwa-mem2`. You can change them according to your computing infrastructure.
 
-The second group sets parameters for `msamtools` for filtering alignments. The default settings will only consider reads mapping to the sequence database (MAGs, reference genomes, reference gene catalogs) at `95%` identity for at least `50bp`. Additionally, each gene will only be considered as a **hit** if at least 2 reads are mapped to it.
+The second group sets parameters for `msamtools` for filtering alignments. The default settings will only consider reads mapping to the sequence database (MAGs, reference genomes, reference gene catalogs) at `97%` identity for at least `50bp`. Additionally, each gene will only be considered as a **hit** if at least 2 reads are mapped to it.
 
-The third group sets parameters for abundance normalization. `TPM` stands for "transcripts per million", where total abundances will sum to `1e6`. On the other hand, `MG` stands for "marker genes", where abundance of each gene is normalized using the median abundance of the 40 marker genes used in `mOTUs`. 
+The third group sets parameters for abundance normalization. `TPM` stands for "transcripts per million", where total abundances will sum to `1e6`. On the other hand, `MG` stands for "marker genes", where abundance of each gene is normalized using the median abundance of 10 universal bacterial marker genes (COG0012, COG0016, COG0018, COG0172, COG0215, COG0495, COG0525, COG0533, COG0541, and COG0552). 
 
 ### Launching abundance estimation
 
@@ -969,7 +925,8 @@ Finally, we arrived to the last part of MIntO... the most important step! Where 
 The [`data_integration.yaml`](https://github.com/arumugamlab/MIntO/blob/main/configuration/data_integration.yaml) is generated at `/mypath/IBD_tutorial/`.
 
 The complete `data_integration.yaml` file for this tutorial is [here](https://github.com/arumugamlab/MIntO/blob/main/tutorial/configuration/data_integration.yaml).
-> In `data_integration.yaml`, omics has to be metaG_metaT in the `# General parameters` in order to integrate metaG and metaT results! Read more about the required parameters [here](https://github.com/arumugamlab/MIntO/wiki/README-file#parameters-used-in-integrationsmk-should-be-included-in-data_integrationyaml).
+> In `data_integration.yaml`, `omics` has to be `metaG_metaT` in the `# General parameters` in order to integrate metaG and metaT results!  
+> If you don't have both metaG and metaT, you can still run the script with `omics` set to the appropriate type, to generate normalized abundance tables and plots. Read more about the required parameters [here](https://github.com/arumugamlab/MIntO/wiki/README-file#parameters-used-in-integrationsmk-should-be-included-in-data_integrationyaml).
 
 You can run `data_integration.smk` like this:
 
@@ -985,7 +942,7 @@ This step has to be run once!
 ## 3.9. STEP9: Visualisation and outputs
 All the relevant outputs for the user will be generated in the folder `/mypath/IBD_tutorial/outputs`:
 
- - assembly-free and assembly-based taxonomic profiles 
+ - assembly-free and assembly-based taxonomic profiles in `6-taxa_profile`
  - gene profiles, including the gene IDs (generated by Prokka when selecting assembly-dependent mode or sequence IDs when choosing assembly-free mode) and normalised gene abundance, transcript or expression
  - function profiles per database, including the function IDs, function description and function abundance, transcript or expression normalized counts. For an easier downstream analysis of these data, phyloseq objects are generated for the taxonomic, gene and function profiles.
 
@@ -998,4 +955,4 @@ In addition, MIntO also generate plots useful to have a preliminary idea of the 
 - [Summary of genes and features](https://github.com/arumugamlab/MIntO/blob/main/tutorial/visualization/GE_FE_features.pdf) per function database that are expressed in the data.
 
    **Note:**
-After running MIntO, remember to delete the local directory (`/scratch/johndoe/IBD_tutorial`).
+After running MIntO, remember to delete the temporary directory on the local disk (`/scratch/johndoe/IBD_tutorial`).
