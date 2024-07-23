@@ -27,7 +27,7 @@ In the pre-processing of metaG and metaT data, the first step is the quality rea
 | TRIMMOMATIC_index_barcodes | `<file>`, _Infer_ | **\<file\>** : Use this file containing index barcodes for all samples. <br/> **Infer** : Infer index barcodes by selecting the most abundant index in the first 10,000 headers of the raw fastq files. Fastq headers are expected to be in the following format in the forward reads: <br/> `@<read-id-without-spaces> 1:N:0:GCTCGATT+GGTAGATC` |
 | TRIMMOMATIC_simple_clip_threshold | _int_ [default: `10`] | Minimum score threshold for simple-clip mode of **Trimmomatic** |
 | TRIMMOMATIC_threads        | _int_ | Number of threads used to run **Trimmomatic**. |
-| TRIMMOMATIC_memory         | _int_ | Memory in GB used by **Trimmomatic** (total usage, not per thread). |
+| TRIMMOMATIC_memory         | _int_ | Memory in GB used by **Trimmomatic** |
 | perc_remaining_reads       | _int_ [default: `95`] | The _MINLEN_ parameter in **Trimmomatic** (used in QC_2.smk) is used to remove the reads that are too short. This cutoff is estimated as the maximum length above which a predefined percentage of the reads from the previous step are retained. If the estimated read length cutoff is below _50bp_, trimmomatic will use 50bp as the minimum sequence length. |
 | ILLUMINA_suffix | _list_ | List of custom fastq suffixes, fx. `_` |
 | ILLUMINA | _list_ | List of sample IDs. The names should match with the sample directories in the _raw_reads_dir_ parameter. |
@@ -62,14 +62,14 @@ MIntO generates the required configuration file at `working_dir/[metaG/metaT]/QC
 | NAME_host_genome | _str_  | File name of the host genome FASTA file. |
 | NBWA_index_host_memory | _int_  | Memory in GB used by **BWA** to index the host genome.|
 | BWA_host_threads | _int_  | Number of threads used by **BWA**.        |
-| BWA_host_memory  | _int_  | Memory in GB used by **BWA** (total usage, not per thread). |
+| BWA_host_memory  | _int_  | Memory in GB used by **BWA** |
 
 #### Assembly-free taxonomy profiling. 
 
 | Parameters    |             Value                   | Description |
 |---------------|-------------------------------------|-------------|
 | TAXA_threads  | _int_                               | Number of threads used by the profiling tool. |
-| TAXA_memory   | _int_                               | Memory (in GB) used by the profiling tool (total usage, not per thread) |
+| TAXA_memory   | _int_                               | Memory (in GB) used by the profiling tool |
 | TAXA_profiler | `metaphlan`, `motus_rel`, `motus_raw` | High-quality filtered reads will be profiled by default with **MetaPhlAn** (`metaphlan`). <br />An alternative tool is **mOTUs** in two different modes: relative abundance (`motus_rel`) or absolute abundance (`motus_raw`). <br/>Comma-separated list of multiple profilers can be used. E.g. `metaphlan,motus_rel`|
 | metaphlan_version   | _str_                               | Version number of MetaPhlAn software |
 | motus_version   | _str_                               | Version number of mOTUs software |
@@ -99,7 +99,7 @@ MIntO generates the required configuration file at `working_dir/[metaG/metaT]/QC
 | Parameters        |   Value     | Description                                                                       |
 |-------------------|--------|-----------------------------------------------------------------------------------|
 | sortmeRNA_threads | _int_  | Number of threads used by **sortMeRNA**.                                              |
-| sortmeRNA_memory  | _int_  | Memory in GB used by **sortMeRNA** (total usage, not per thread) |
+| sortmeRNA_memory  | _int_  | Memory in GB used by **sortMeRNA** |
 | sortmeRNA_db      | _path_ | Location where the **SortMeRNA** rRNA database has been downloaded          |
 | sortmeRNA_db_idx  | _path_ | Path to the indexed rRNA database. If the rRNA database is not indexed, point to the location where MIntO will output the indexed **SortMeRNA** rRNA database database |
 
@@ -124,7 +124,7 @@ MIntO generates the required configuration file in `working_dir/[metaG/metaT]/as
 |---------------------------|----------------------------|-------------------------------------------------------------------------------------------------------------------------|
 | METASPADES_qoffset        | _33_ or _64_ [default: `auto`] | PHRED quality offset in the input reads (`33` or `64`)                                                                      |
 | METASPADES_threads        | _int_                      | Number of threads used by **MetaSPADES**                                                                                    |
-| METASPADES_memory         | _int_                      | Number of GBs per thread used by **MetaSPADES**                                                                             |
+| METASPADES_memory         | _int_                      | Number of GBs used by **MetaSPADES**                                                                             |
 | METASPADES_hybrid_max_k   | _int_    | Maximum k-mer size (must be odd and less than 128). The minimum is set to 21. Option when running hybrid assembly.      |
 | METASPADES_illumina_max_k | _int_    | Maximum k-mer size (must be odd and less than 128). The minimum is set to 21. Option when running short-reads assembly. |
 
@@ -134,7 +134,7 @@ MIntO generates the required configuration file in `working_dir/[metaG/metaT]/as
 | Parameters      |               Value             | Description |
 |-----------------|---------------------------------|-------------|
 | MEGAHIT_threads | _int_ [default:`32`]            | Number of threads used by **MEGAHIT**. |
-| MEGAHIT_memory  | _int_ [default:`10`]            | Total used memory by **MEGAHIT** is not given here but calculated to be 10Gb per sample in the coassembly. Default parameter is _10_ for metaG samples with 10M reads, at maximum it requests 900Gb. Please make sure that there is enough RAM on the server.|
+| MEGAHIT_memory  | _int_ [default:`10`]            | Number of GBs per FASTQ pairs in a coassembly. Total used memory by **MEGAHIT** is calculated by the script. Default parameter is _10_ for metaG samples with 10M reads, at maximum it requests 900Gb. Please make sure that there is enough RAM on the server.|
 | MEGAHIT_presets |  _list_ (default:`meta-sensitive` and `meta-large`) | List of **MEGAHIT** parameters to run per co-assembly. By default **MEGAHIT** is run with two preset parameters: <br/>_meta-sensitive_: '--min-count 1 --k-list 21,29,39,49,...,129,141'<br/> _meta-large_: '--k-min 27 --k-max 127 --k-step 10'. <br/>For more details, please check **MEGAHIT** manual. |
 | MEGAHIT_custom | _str_                            | Option for user defined --k-list |
 
@@ -181,7 +181,7 @@ Contigs longer than 2500bp from all the combinations of assemblies in assembly.s
 |-------------|-------|-------------------------------|
 | SPADES_CONTIGS_OR_SCAFFOLDS | _contigs_ / _scaffolds_ | Whether to use contigs or scaffolds from SPAdes.|
 | MIN_FASTA_LENGTH  | _int_ | Minimum length of contigs or scaffolds.|
-| CONTIG_MAPPING_BATCH_SIZE  | _int_ | Number of contigs or scaffolds in a single batch.|
+| CONTIG_MAPPING_BATCH_SIZE  | _int_ | Number of assemblies (not contigs/scaffolds) in a single batch.|
 | EXCLUDE_ASSEMBLY_TYPES   | _list_      | Type of assemblies to exclude from binning, e.g. 'illumina_single_nanopore', 'nanopore', 'illumina_coas', 'illumina_single'.|
 
 #### BWA settings
@@ -190,8 +190,8 @@ Contigs longer than 2500bp from all the combinations of assemblies in assembly.s
 | Parameters  | Value | Description |
 |-------------|-------|-------------------------------|
 | BWA_threads | _int_ | Number of threads used by **BWA**.|
-| BWA_memory  | _int_ | Number of GBs per thread used by **BWA**.|
-| BWA_index_memory  | _int_ | Number of GBs per thread used by **BWA** for indexing the batch.|
+| BWA_memory  | _int_ | Number of GBs used by **BWA**.|
+| BWA_index_memory  | _int_ | Number of GBs used by **BWA** for indexing the batch.|
 
 #### samtools settings - Used when sorting bam files
 
@@ -232,7 +232,7 @@ MIntO generates the required configuration file in `working_dir/metaG/mags_gener
 | BINNERS              | _str_    | The user can choose between: `vae256`, `vae384`, `vae512`, `vae768`, `aaey`, or `aaez`. default: `aaey`, `aaez` and `vae384`|
 |*VAMB settings*|
 | VAMB_THREADS         | _int_ | The user can choose the number of threads that **VAMB** should use. If the GPU is not active, we recommend using a higher number of cores, to decrease the time of binning.|
-| VAMB_memory          | _int_ | number of GB to use for the memory.|
+| VAMB_memory          | _int_ | number of GBs used by **VAMB** |
 | VAMB_GPU             | _yes_/_no_ [default: no] | if **VAMB** has to use the _GPU_ or not.|
 |*checkM2 settings*|
 | CHECKM_BATCH_SIZE    | _int_    | Run **CheckM2** in batches of this size.|
@@ -240,14 +240,14 @@ MIntO generates the required configuration file in `working_dir/metaG/mags_gener
 | CHECKM_CONTAMINATION | int    | Only genomes with a contamination lower than this will be considered default: 5                                                                                                                      |
 |*CoverM settings*|
 | COVERM_THREADS       | _int_    | Cores to be used by **CoverM**. |
-| COVERM_memory        | _int_    | memory to be used by **CheckM**.|
+| COVERM_memory        | _int_    | Number of GBs used by **CheckM**.|
 |*MAG scoring settings* |  
 | SCORE_METHOD         | _checkm_ | This can only be checkm at the moment!|
 |*MAG taxonomy settings* |
 | RUN_TAXONOMY         | _yes_/_no_ [default: yes] | Run taxonomy |
 | TAXONOMY_NAME    | _str_ | Software name to select taxonomy: `phylophlan`,`gtdb`|
 | TAXONOMY_CPUS        | _int_    | Number of threads |
-| TAXONOMY_memory      | _int_    | Number of GBs per thread |
+| TAXONOMY_memory      | _int_    | Number of GBs used by **phylophlan** |
 
 `mags_generation.smk` can be run using `snakemake`:
 
@@ -285,7 +285,7 @@ The high-quality filtered (host-free for metaG and host- and rRNA-free for metaT
 | Parameters              |   Value  | Description|
 |-------------------------|-----|------------------------------------------------------------------------------------------------------------------------------|
 | BWA_threads      | _int_ | Number of threads used by **BWA**.                                                            |
-| BWA_memory       | _int_ | Number of GBs per thread used by **BWA**.                                                     |
+| BWA_memory       | _int_ | Number of GBs used by **BWA**.                                                     |
 
 #### Alignment filtering
 > Filter BWA alignments by **msamtools**.
@@ -317,7 +317,7 @@ The high-quality filtered (host-free for metaG and host- and rRNA-free for metaT
 | abundance_normalization | `TPM` or `MG`                          | Type of abundance normalization (gene abundance or transcripts): `TPM` (Transcripts Per Kilobase Million) or `MG` (Marker Genes)|
 | MINTO_MODE           | `MAG`, `refgenome` or `catalog`| Select the mode that MIntO should be run depending on the input given by the user. |
 | MERGE_memory            | _int_ | Number of threads used to generate the gene and function profiles.         |
-| MERGE_threads           | _int_ | Number of GBs per thread used  to generate the gene and function profiles. |
+| MERGE_threads           | _int_ | Number of GBs used to generate the gene and function profiles. |
 | ANNOTATION_file         | _path_ | Point to the file with gene annotations (ONLY when `MINTO_MODE: catalog`). Columns should correspond to type of annotation (named with annotation IDs) and rows should correspond to gene IDs.|
 | ANNOTATION_ids          | _list_ | List annotation IDs used to generate function profiles. The names should match the ANNOTATION_file column names. When `map_reference: MAG` or `map_reference: refgenome`, this list corresponds to: 'eggNOG.OGs', 'eggNOG.KEGG_Pathway', 'eggNOG.KEGG_Module', 'eggNOG.KEGG_KO', 'eggNOG.PFAMs', 'kofam.KEGG_Pathway', 'kofam.KEGG_Module', 'kofam.KO', 'dbCAN.module', 'dbCAN.enzclass', 'dbCAN.subfamily', 'dbCAN.EC', 'dbCAN.eCAMI_subfamily', 'dbCAN.eCAMI_submodule'.|
 
@@ -331,7 +331,7 @@ Further analyses can be done using the output files, see [Input&output](https://
 
 ## Contributors
 
-Carmen Saenz (1), Eleonora Nigro (1), Vithiagaran Gunalan (1), Manimozhiyan Arumugam (1)*
+Carmen Saenz (1), Eleonora Nigro (1), Vithiagaran Gunalan (1), Judit Szarvas (1), Manimozhiyan Arumugam (1)*
 
 1 Novo Nordisk Foundation Center for Basic Metabolic Research, Faculty of Health and Medical Sciences, University of Copenhagen, Copenhagen, Denmark
 *Correspondence: arumugam@sund.ku.dk ; Tel.: +45 35 33 75 81
